@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance - GP Bazpur Portal</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .container {
+            padding: 2.5rem 5%;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        
+        .header-content {
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .attendance-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 800px) {
+            .attendance-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .action-card {
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .qr-placeholder {
+            width: 200px;
+            height: 200px;
+            background: rgba(79, 70, 229, 0.05);
+            border: 2px dashed rgba(79, 70, 229, 0.3);
+            border-radius: 16px;
+            margin: 0 auto 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+        }
+
+        .history-list {
+            margin-top: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .history-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            background: white;
+            border-radius: 12px;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .status-present { color: #16a34a; background: rgba(22, 163, 74, 0.1); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.85rem; font-weight: 600; }
+        .status-absent { color: #dc2626; background: rgba(220, 38, 38, 0.1); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.85rem; font-weight: 600; }
+        .status-late { color: #d97706; background: rgba(217, 119, 6, 0.1); padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.85rem; font-weight: 600; }
+
+        .btn-group {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+        }
+
+        .tab-buttons {
+            display: flex;
+            margin-bottom: 2rem;
+            gap: 1rem;
+            border-bottom: 1px solid var(--surface-border);
+            padding-bottom: 1rem;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            background: rgba(79, 70, 229, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <nav class="glass-panel" style="border-radius: 0; border: none; border-bottom: 1px solid var(--surface-border);">
+        <div class="logo">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
+            </svg>
+            Student Portal
+        </div>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <a href="dashboard.html" style="text-decoration: none; color: var(--text-muted); font-weight: 500; font-size: 0.9rem;">← Back to Dashboard</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="header-content animate-fade-up">
+            <div>
+                <h1 style="font-size: 2.2rem; margin-bottom: 0.5rem;">Smart Attendance</h1>
+                <p style="color: var(--text-muted);">Mark your presence quickly using QR scanner or manual entry.</p>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 2rem; font-weight: 700; color: var(--primary);">85%</div>
+                <div style="font-size: 0.9rem; color: var(--text-muted);">Overall Rate</div>
+            </div>
+        </div>
+
+        <div class="attendance-grid animate-fade-up" style="animation-delay: 0.1s;">
+            <!-- Actions -->
+            <div class="glass-panel action-card">
+                <div class="tab-buttons">
+                    <button class="tab-btn active" id="tab-qr">QR Scanner</button>
+                    <button class="tab-btn" id="tab-manual">Manual Entry</button>
+                </div>
+
+                <div id="view-qr">
+                    <div class="qr-placeholder">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6zM10 10h4v4h-4z"/></svg>
+                    </div>
+                    <button class="btn btn-primary" onclick="alert('Camera functionality is mocked in this static preview.')">Open Camera</button>
+                </div>
+
+                <div id="view-manual" style="display: none;">
+                    <h3 style="margin-bottom: 1rem;">Select Status for Today</h3>
+                    <div class="btn-group">
+                        <button class="btn" style="background: #16a34a; color: white;" onclick="markAttendance('present')">Present</button>
+                        <button class="btn" style="background: #d97706; color: white;" onclick="markAttendance('late')">Late</button>
+                        <button class="btn" style="background: #dc2626; color: white;" onclick="markAttendance('absent')">Absent</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- History -->
+            <div class="glass-panel action-card" style="text-align: left;">
+                <h2 style="font-size: 1.3rem;">Recent Record</h2>
+                <div class="history-list" id="history-list">
+                    <div class="history-row">
+                        <div>
+                            <div style="font-weight: 600;">Today</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted);">09:12 AM</div>
+                        </div>
+                        <div class="status-present">Present</div>
+                    </div>
+                    <div class="history-row">
+                        <div>
+                            <div style="font-weight: 600;">Yesterday</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted);">08:55 AM</div>
+                        </div>
+                        <div class="status-present">Present</div>
+                    </div>
+                    <div class="history-row">
+                        <div>
+                            <div style="font-weight: 600;">Oct 21, 2026</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted);">09:30 AM</div>
+                        </div>
+                        <div class="status-late">Late</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Tab Switching Logic
+        const tabQr = document.getElementById('tab-qr');
+        const tabManual = document.getElementById('tab-manual');
+        const viewQr = document.getElementById('view-qr');
+        const viewManual = document.getElementById('view-manual');
+
+        tabQr.addEventListener('click', () => {
+            tabQr.classList.add('active');
+            tabManual.classList.remove('active');
+            viewQr.style.display = 'block';
+            viewManual.style.display = 'none';
+        });
+
+        tabManual.addEventListener('click', () => {
+            tabManual.classList.add('active');
+            tabQr.classList.remove('active');
+            viewManual.style.display = 'block';
+            viewQr.style.display = 'none';
+        });
+
+        // Mock Attendance Registration
+        function markAttendance(status) {
+            const list = document.getElementById('history-list');
+            
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            let statusClass = 'status-present';
+            let statusText = 'Present';
+
+            if (status === 'absent') { statusClass = 'status-absent'; statusText = 'Absent'; }
+            if (status === 'late') { statusClass = 'status-late'; statusText = 'Late'; }
+
+            const newRow = document.createElement('div');
+            newRow.className = 'history-row animate-fade-up';
+            newRow.innerHTML = `
+                <div>
+                    <div style="font-weight: 600;">Just Now</div>
+                    <div style="font-size: 0.85rem; color: var(--text-muted);">${time}</div>
+                </div>
+                <div class="${statusClass}">${statusText}</div>
+            `;
+            
+            list.insertBefore(newRow, list.firstChild);
+            alert(`Attendance successfully marked as ${statusText}!`);
+        }
+    </script>
+</body>
+</html>
